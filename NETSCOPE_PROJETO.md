@@ -25,6 +25,22 @@ A aplicação não deve prometer acesso a qualquer mensagem que circule pela red
 
 Não implementar coleta silenciosa, obtenção de credenciais, redirecionamento de dispositivos de terceiros, quebra de criptografia ou contorno de controles de segurança. A captura de conteúdo deve ser explicitamente limitada ao ambiente próprio ou autorizado.
 
+### 2.1. Limites de visibilidade da rede
+
+O NetScope usa a captura fornecida pelo adaptador de rede através do TShark/Npcap.
+Marcar **todos os pacotes visíveis** não transforma a máquina em um observador
+de toda a rede: em Ethernet com switch, tráfego unicast de outros dispositivos
+normalmente não chega ao adaptador. Para uma análise autorizada de terceiros é
+necessário um TAP, uma porta configurada com SPAN/port mirroring ou um ambiente
+de laboratório equivalente. Em Wi-Fi, modo monitor e descriptografia são
+restrições adicionais.
+
+Mesmo quando um pacote é capturado, o conteúdo pode continuar indisponível por
+HTTPS sem segredos de sessão, QUIC, criptografia ponta a ponta, cache do cliente,
+compressão não reconstruída ou fragmentação incompleta. A UI deve diferenciar
+**não capturado**, **criptografado**, **parcial** e **não suportado**, em vez de
+apresentar esses casos como mensagens vazias.
+
 ## 3. Arquitetura
 
 ```mermaid
@@ -52,6 +68,12 @@ flowchart TD
 
 **Decisão de arquitetura:** usar Python para orquestração, processamento de eventos, visualização e armazenamento; aproveitar o TShark para dissecação e reconstrução de protocolos, sem tentar reimplementar o Wireshark em Python.
 
+**Estado implementado:** o MVP já possui CLI, importação PCAP/PCAPNG, captura live
+via TShark, reconstrução HTTP/HTTP2/WebSocket, armazenamento SQLite/Alembic,
+redação de dados, artefatos JSON/imagem, galeria Qt, exportação, filtros,
+paginação, atualização live e empacotamento PyInstaller. O modo de navegador
+controlado é opcional e permanece separado da captura de pacotes.
+
 ## 4. Bibliotecas e ferramentas recomendadas
 
 | Componente | Ferramenta | Uso |
@@ -59,7 +81,7 @@ flowchart TD
 | Interface desktop | PySide6 | Janelas, tabelas, galeria, visualização de detalhes |
 | Captura e dissecação | Wireshark / TShark | Motor externo de protocolos e reconstrução |
 | Driver Windows | Npcap | Suporte à captura de interfaces locais |
-| PCAP e testes de pacotes | Scapy | Leitura, geração de amostras sintéticas e testes |
+| PCAP e testes de pacotes | Scapy | Dependência de desenvolvimento para geração de amostras e testes |
 | Tipagem e validação | Pydantic | Modelos de eventos e configuração |
 | Persistência | SQLite + SQLAlchemy | Sessões, índices, metadados |
 | Migrações | Alembic | Evolução do banco |
@@ -71,7 +93,7 @@ flowchart TD
 | Testes | pytest | Testes unitários e integração |
 | Qualidade | Ruff e mypy | Lint, formatação e tipos |
 | Empacotamento | PyInstaller | Distribuição desktop |
-| Navegador de teste | Playwright | Captura de eventos de uma sessão controlada |
+| Navegador de teste | Playwright opcional | Captura de eventos de uma sessão controlada |
 | Observabilidade opcional | mitmproxy | Proxy explícito para cliente de teste próprio |
 
 TShark e Npcap são dependências externas: instalar separadamente, detectar sua presença e mostrar instruções quando estiverem ausentes. Não presumir que podem ser redistribuídos junto ao executável; verificar licenças antes de empacotar.
@@ -99,18 +121,15 @@ netscope/
         browser_adapter.py
       protocols/
         base.py
+        engine.py
         http.py
+        http2.py
+        reassembly.py
         websocket.py
-        tls.py
       artifacts/
         classifier.py
-        text.py
-        json.py
-        image.py
       privacy/
         redaction.py
-        retention.py
-        policy.py
       storage/
         models.py
         repository.py
@@ -118,15 +137,12 @@ netscope/
         migrations/
       ui/
         main_window.py
-        session_view.py
-        flow_view.py
-        message_view.py
         gallery.py
-        settings.py
+        json_view.py
+        event_table.py
       services/
-        event_bus.py
         export.py
-        statistics.py
+        image_test.py
   tests/
     unit/
     integration/
@@ -192,25 +208,30 @@ Para um projeto Flask, a alternativa mais simples e previsível é instrumentar 
 
 ```python
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Literal
 
 
 @dataclass(frozen=True)
 class TrafficEvent:
-    session_id: str
     flow_id: str
-    timestamp: datetime
+    timestamp: float
     source: str
+    destination: str
     protocol: str
-    direction: Literal["request", "response", "unknown"]
-    content_type: str | None
-    size_bytes: int
-    status: Literal["complete", "partial", "encrypted", "unsupported"]
-    artifact_id: str | None = None
+    direction: Literal["request", "response", "unknown"] = "unknown"
+    content_type: str | None = None
+    size_bytes: int = 0
+    status: Literal["complete", "partial", "encrypted", "unsupported"] = "unsupported"
+    body: bytes | None = None
+    summary: str = ""
+    frame_number: int = 0
+    warning: str = ""
 ```
 
-Manter separado o evento de rede do artefato extraído. Um pacote não equivale a uma mensagem completa e uma imagem pode depender de vários pacotes.
+`session_id` e `artifact_id` não pertencem ao evento transitório: são relações
+atribuídas pelo repositório ao persistir a sessão e o artefato. Manter separado o
+evento de rede do artefato extraído. Um pacote não equivale a uma mensagem
+completa e uma imagem pode depender de vários pacotes.
 
 ### Reconstrução de protocolos
 
@@ -302,7 +323,7 @@ max_capture_mb = 100
 
 [privacy]
 store_raw_packets = false
-store_content = false
+store_content = true
 mask_sensitive_fields = true
 retention_days = 7
 allow_remote_upload = false
@@ -310,13 +331,16 @@ allow_remote_upload = false
 [artifacts]
 max_object_mb = 10
 max_image_pixels = 20000000
-allowed_mime = ["text/plain", "application/json", "image/png", "image/jpeg", "image/webp"]
+allowed_mime = ["text/plain", "application/json", "image/png", "image/jpeg", "image/webp", "image/gif"]
 
 [ui]
 refresh_interval_ms = 250
 ```
 
-Esses são valores iniciais propostos, ajustáveis pelo usuário. Persistência de conteúdo deve ser habilitada explicitamente para uma sessão de laboratório; por padrão, apresentar prévias temporárias redigidas ou apenas metadados.
+Esses são valores ajustáveis pelo usuário. A configuração atual salva conteúdo
+redigido e imagens por padrão; a UI e a CLI oferecem opt-out explícito. O
+arquivo TOML pode alterar esse padrão para ambientes que desejem somente
+metadados.
 
 ## 12. Segurança e privacidade
 
@@ -403,7 +427,60 @@ Gerar capturas PCAP sintéticas ou capturar a comunicação desse ambiente próp
 - Plugins para esquemas de APIs próprias.
 - Relatórios HTML estáticos, sem scripts de conteúdo capturado.
 
-## 17. Documentação oficial
+## 17. Telegram e mensageria de terceiros
+
+Capturar pacotes não é uma integração de mensagens. Telegram, Signal e outros
+clientes podem usar criptografia própria, além de TLS, e não devem ser tratados
+como HTTP/JSON apenas porque o cliente usa a internet. Portanto, o NetScope não
+promete reconstruir mensagens ou imagens desses aplicativos a partir de uma
+interface Ethernet ou Wi-Fi.
+
+Quando houver autorização e uma necessidade legítima de integração, as opções
+devem ser implementadas como uma fonte separada, nunca como tentativa de
+descriptografar o tráfego:
+
+- **TDLib:** cliente oficial de baixo nível para uma conta autorizada, com
+  atualizações de mensagens e download de mídia acessível à conta.
+- **Bot API:** adequada para mensagens e mídia recebidas por um bot, limitada
+  aos chats e permissões desse bot; `getFile` permite baixar arquivos.
+- **Exportação do Telegram Desktop:** fonte offline de JSON/HTML e mídia
+  exportada pelo próprio usuário.
+
+Uma futura integração deve exigir autenticação explícita, armazenar tokens e
+sessões em mecanismo seguro, oferecer revogação, registrar a origem da sessão e
+deixar claro que permissões da API podem expor conteúdo sensível. A integração
+não faz parte do MVP de captura TShark.
+
+## 18. Estado de entrega e verificação
+
+O repositório atual contém uma implementação funcional do MVP no Windows:
+
+- CLI `netscope` e GUI PySide6;
+- importação de PCAP/PCAPNG sem conexão com os endereços capturados;
+- captura live com escopo, cancelamento e limites;
+- HTTP, HTTP/2, WebSocket e conteúdo comprimido conforme reconstrução do TShark;
+- JSON redigido, PNG/JPEG/WebP/GIF validados, hash SHA-256 e miniaturas;
+- SQLite com migração Alembic, retenção, limpeza e exportação explícita;
+- ordenação mais-recente-primeiro, paginação virtual e atualização incremental;
+- galeria com tiles de tamanho fixo para evitar sobreposição durante refresh live;
+- botão **Testar imagens** com quatro amostras locais, sem acesso externo;
+- build PyInstaller em `dist-gallery-fix/NetScope/NetScope.exe`.
+
+Comandos de verificação:
+
+```powershell
+uv run pytest -q
+uv run ruff check .
+uv run mypy src/netscope
+uv run pyinstaller --noconfirm netscope.spec
+```
+
+Os testes de integração live e de navegador são opt-in e usam servidores
+sintéticos em loopback. O teste de captura live do repositório confirmou
+reconstrução e persistência de imagens HTTP; imagens servidas do cache do
+navegador não geram pacotes novos e precisam ser recarregadas.
+
+## 19. Documentação oficial
 
 - Wireshark: https://www.wireshark.org/docs/wsug_html/
 - Manual do TShark: https://www.wireshark.org/docs/man-pages/tshark.html
@@ -415,8 +492,18 @@ Gerar capturas PCAP sintéticas ou capturar a comunicação desse ambiente próp
 - SQLAlchemy: https://docs.sqlalchemy.org/
 - Pillow: https://pillow.readthedocs.io/
 
-A documentação do Wireshark confirma a possibilidade de exportar objetos HTTP reconstruídos, incluindo imagens, e a necessidade de segredos TLS para a descriptografia de sessões compatíveis. As demais bibliotecas são recomendações de arquitetura; suas versões e interfaces específicas deverão ser validadas na implementação.
+A documentação do Wireshark confirma a possibilidade de exportar objetos HTTP
+reconstruídos, incluindo imagens, e a necessidade de segredos TLS para a
+descriptografia de sessões compatíveis. A documentação oficial do Telegram
+descreve TDLib, Bot API e a exportação do Desktop; essas alternativas devem ser
+preferidas à inspeção de pacotes para conteúdo de mensageria. As demais
+bibliotecas são recomendações de arquitetura; suas versões e interfaces
+específicas devem ser validadas na implementação.
 
 ---
 
-**Resultado esperado:** um inspetor visual de tráfego para desenvolvimento e análise autorizada, com foco em mensagens, JSON e imagens. Este documento é uma especificação técnica inicial, não um software implementado ou testado.
+**Resultado:** um inspetor visual local para desenvolvimento e análise
+autorizada, com foco em eventos HTTP, JSON e imagens reconstruídas. Este
+documento combina a especificação, os limites de segurança e o estado atual da
+implementação; novas fontes de mensageria devem permanecer isoladas do
+pipeline de captura de pacotes.
