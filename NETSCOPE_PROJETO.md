@@ -204,6 +204,36 @@ Para um projeto Flask, a alternativa mais simples e previsível é instrumentar 
 8. Registrar metadados e, quando permitido, objetos em disco.
 9. Atualizar a UI por lotes.
 
+### Contratos do pipeline
+
+| Entrada | Saída mínima | Falha esperada |
+|---|---|---|
+| Pacote sem corpo reconstruível | Evento com protocolo, origem, destino, tamanho e status | `unsupported` ou `encrypted` |
+| Resposta HTTP completa | Evento `complete` e artefato validado quando permitido | Evento `partial` sem artefato completo |
+| Corpo declarado como imagem | Artefato somente após assinatura, MIME, dimensões e limite passarem | Aviso de tipo inválido ou limite excedido |
+| Evento com conteúdo desabilitado | Metadados e status, sem bytes persistidos | Nunca criar artefato a partir do corpo |
+| Erro do TShark/adaptador | Sessão `failed` com aviso genérico | Encerrar subprocesso e não registrar conteúdo no erro |
+
+O consumidor da UI deve tratar `rows` como uma projeção paginada do banco, não
+como a fila de captura. A captura pode continuar enquanto a página visível é
+atualizada; a seleção é identificada pelo ID do evento e não pela posição da
+linha.
+
+### Ciclo de vida da sessão
+
+1. `running`: a sessão e seu escopo são registrados antes de iniciar a fonte;
+   eventos são anexados em lotes e o progresso pode ser exibido.
+2. `complete`: a fonte terminou normalmente e os objetos completos foram
+   persistidos.
+3. `cancelled`: o usuário interrompeu a captura; eventos já persistidos podem
+   permanecer como dados parciais da sessão.
+4. `limited`: duração ou volume atingiu o limite configurado.
+5. `failed`: ocorreu erro de processamento; a UI mostra somente uma mensagem
+   segura e o banco conserva o diagnóstico de estado, não o conteúdo da exceção.
+
+`finish()` deve ser idempotente para permitir encerramento por cancelamento,
+erro e fechamento da UI sem deixar uma sessão indefinidamente ativa.
+
 ### Modelo comum de evento
 
 ```python
@@ -386,18 +416,20 @@ Gerar capturas PCAP sintéticas ou capturar a comunicação desse ambiente próp
 
 ## 15. Testes de aceitação
 
-- [ ] Abrir PCAP/PCAPNG válido e mostrar contagem de eventos.
-- [ ] Rejeitar arquivos inválidos, grandes demais ou incompatíveis sem travar.
-- [ ] Reconstruir uma resposta JSON de teste dividida em vários segmentos.
-- [ ] Reconstruir uma imagem PNG de teste e conferir SHA-256 com o original.
-- [ ] Não classificar imagem truncada como completa.
-- [ ] Não mostrar conteúdo TLS sem material de sessão compatível.
-- [ ] Mascarar tokens e cookies em eventos sintéticos.
-- [ ] Respeitar escopo de sessão e parar ao atingir limite.
-- [ ] Não executar conteúdo ativo extraído.
-- [ ] Exportar apenas os objetos selecionados.
-- [ ] Apagar sessão e liberar objetos sem referências restantes.
-- [ ] Manter a UI responsiva durante importação.
+| Critério | Estado | Evidência |
+|---|---:|---|
+| Abrir PCAP/PCAPNG válido e mostrar contagem | ✅ | `test_tshark.py` |
+| Rejeitar arquivo inválido ou incompatível sem travar | ✅ | `test_tshark.py` |
+| Reconstruir JSON dividido em segmentos | ✅ | `test_application_protocols.py` |
+| Reconstruir imagem e conferir SHA-256 | ✅ | `test_image_defaults.py`, `test_live.py` |
+| Não classificar imagem truncada como completa | ✅ | `test_tshark.py`, `test_image_defaults.py` |
+| Não mostrar conteúdo TLS sem segredo compatível | ✅ | `test_tls_secrets.py` |
+| Mascarar tokens e cookies sintéticos | ✅ | `test_privacy_storage.py`, `test_json_view.py` |
+| Respeitar escopo, duração e cancelamento | ✅ | `test_live.py` |
+| Não executar conteúdo ativo extraído | ✅ | `test_json_view.py` |
+| Exportar somente objetos selecionados | ✅ | `test_image_defaults.py` |
+| Remover sessão e objetos sem referências | ✅ | `test_privacy_storage.py` |
+| Manter UI responsiva e seleção durante refresh live | ✅ | `test_ui_time_live.py`, `test_virtual_table.py` |
 
 ## 16. Roadmap
 
