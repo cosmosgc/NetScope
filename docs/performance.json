@@ -1,0 +1,38 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.11",
+  "capture_bytes": 100056652,
+  "events": 1666,
+  "import_seconds": 21.729,
+  "qt_heartbeat_ticks": 2121,
+  "max_heartbeat_gap_ms": 30.42,
+  "indexed_events": 10000,
+  "filter_measurements": [
+    {
+      "query": "application/json",
+      "milliseconds": 28.57,
+      "rows": 200
+    },
+    {
+      "query": "192.0.2.1",
+      "milliseconds": 37.63,
+      "rows": 200
+    },
+    {
+      "query": "/messages/9999",
+      "milliseconds": 29.61,
+      "rows": 1
+    },
+    {
+      "query": "TLS",
+      "milliseconds": 30.6,
+      "rows": 0
+    },
+    {
+      "query": "HTTP",
+      "milliseconds": 24.11,
+      "rows": 200
+    }
+  ],
+  "scope": "Sintético: UDP de 60 KB por pacote. Não representa todas as cargas HTTP."
+}

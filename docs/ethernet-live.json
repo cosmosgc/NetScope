@@ -1,0 +1,13 @@
+{
+  "interface": "7 (Ethernet)",
+  "scope": "host 192.168.1.1 and icmp",
+  "session_status": "cancelled",
+  "errors": [],
+  "events": 1,
+  "protocols": [
+    "DATA"
+  ],
+  "all_events_in_scope": true,
+  "artifacts": 0,
+  "process_stopped": true
+}

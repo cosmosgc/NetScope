@@ -1,0 +1,171 @@
+{
+  "http2.pcap": {
+    "events": 32,
+    "bytes": 1567,
+    "images": 1,
+    "protocols": {
+      "HTTP/2": 8,
+      "TCP": 24
+    },
+    "statuses": {
+      "complete": 6,
+      "unsupported": 26
+    },
+    "bytes_per_minute": {
+      "1735689600": 1567
+    },
+    "artifacts": 4,
+    "application_flows": [
+      "tcp:0/h2:1",
+      "tcp:0/h2:3",
+      "tcp:0/h2:5"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "http2-gzip.pcap": {
+    "events": 34,
+    "bytes": 1692,
+    "images": 1,
+    "protocols": {
+      "HTTP/2": 8,
+      "TCP": 26
+    },
+    "statuses": {
+      "complete": 6,
+      "unsupported": 28
+    },
+    "bytes_per_minute": {
+      "1735689600": 1692
+    },
+    "artifacts": 4,
+    "application_flows": [
+      "tcp:0/h2:1",
+      "tcp:0/h2:3",
+      "tcp:0/h2:5"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "http2-trailers.pcap": {
+    "events": 33,
+    "bytes": 1621,
+    "images": 1,
+    "protocols": {
+      "HTTP/2": 8,
+      "TCP": 25
+    },
+    "statuses": {
+      "complete": 6,
+      "unsupported": 27
+    },
+    "bytes_per_minute": {
+      "1735689600": 1621
+    },
+    "artifacts": 4,
+    "application_flows": [
+      "tcp:0/h2:1",
+      "tcp:0/h2:3",
+      "tcp:0/h2:5"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "http2-partial.pcap": {
+    "events": 32,
+    "bytes": 1536,
+    "images": 1,
+    "protocols": {
+      "HTTP/2": 8,
+      "TCP": 24
+    },
+    "statuses": {
+      "complete": 5,
+      "partial": 1,
+      "unsupported": 26
+    },
+    "bytes_per_minute": {
+      "1735689600": 1536
+    },
+    "artifacts": 3,
+    "application_flows": [
+      "tcp:0/h2:1",
+      "tcp:0/h2:3",
+      "tcp:0/h2:5"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "http2-length.pcap": {
+    "events": 32,
+    "bytes": 1567,
+    "images": 1,
+    "protocols": {
+      "HTTP/2": 8,
+      "TCP": 24
+    },
+    "statuses": {
+      "complete": 5,
+      "partial": 1,
+      "unsupported": 26
+    },
+    "bytes_per_minute": {
+      "1735689600": 1567
+    },
+    "artifacts": 3,
+    "application_flows": [
+      "tcp:0/h2:1",
+      "tcp:0/h2:3",
+      "tcp:0/h2:5"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "websocket.pcap": {
+    "events": 26,
+    "bytes": 1571,
+    "images": 1,
+    "protocols": {
+      "HTTP": 2,
+      "TCP": 18,
+      "WebSocket": 6
+    },
+    "statuses": {
+      "complete": 8,
+      "unsupported": 18
+    },
+    "bytes_per_minute": {
+      "1735689600": 1571
+    },
+    "artifacts": 4,
+    "application_flows": [
+      "tcp:0"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  },
+  "websocket-partial.pcap": {
+    "events": 22,
+    "bytes": 1326,
+    "images": 0,
+    "protocols": {
+      "HTTP": 2,
+      "TCP": 17,
+      "WebSocket": 3
+    },
+    "statuses": {
+      "complete": 4,
+      "partial": 2,
+      "unsupported": 16
+    },
+    "bytes_per_minute": {
+      "1735689600": 1326
+    },
+    "artifacts": 1,
+    "application_flows": [
+      "tcp:0"
+    ],
+    "png_hash_matches": true,
+    "secrets_redacted": true
+  }
+}

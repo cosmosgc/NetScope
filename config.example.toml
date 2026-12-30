@@ -1,0 +1,26 @@
+[app]
+data_dir = "./data"
+mode = "offline"
+
+[capture]
+require_explicit_scope = true
+max_session_seconds = 600
+max_capture_mb = 100
+# tshark_path = 'C:\Program Files\Wireshark\tshark.exe'
+
+[privacy]
+store_raw_packets = false
+store_content = true
+mask_sensitive_fields = true
+retention_days = 7
+allow_remote_upload = false
+
+[artifacts]
+max_object_mb = 10
+max_image_pixels = 20000000
+allowed_mime = ["text/plain", "application/json", "image/png", "image/jpeg", "image/webp", "image/gif"]
+
+[ui]
+refresh_interval_ms = 250
+page_size = 200
+

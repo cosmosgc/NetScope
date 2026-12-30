@@ -1,0 +1,14 @@
+{
+  "Title": "NetScope - Inspetor local",
+  "CloseRequested": true,
+  "Exited": true,
+  "ExitCode": 0,
+  "StartupCheckSeconds": 15,
+  "Features": [
+    "HTTP/2 streams",
+    "WebSocket messages",
+    "JSON field navigation",
+    "Temporal filters",
+    "Incremental paged updates"
+  ]
+}
